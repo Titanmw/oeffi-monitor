@@ -133,11 +133,17 @@ case.3mf                   Gehäuse (Marius M, CC BY-NC-SA 4.0)
 - [XPT2046_Touchscreen](https://github.com/PaulStoffregen/XPT2046_Touchscreen) – Touch
 - [QRCode](https://github.com/ricmoo/QRCode) – QR-Code
 
+## Lizenz
+
+Der Code (Firmware, Webseite, Konfiguration) steht unter der **MIT-Lizenz**, siehe [`LICENSE`](LICENSE).
+
+Ausgenommen sind:
+- **`case.3mf`**: CC BY-NC-SA 4.0, siehe [Gehäuse](#gehäuse)
+- **Daten der Wiener Linien**: CC BY 4.0, siehe unten
+
 ## Datenquelle & Lizenz der Daten
 
 Datenquelle: **Stadt Wien – data.wien.gv.at / Wiener Linien**, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
 Dokumentation der Schnittstelle: [Wiener Linien Echtzeitdaten (PDF)](https://www.wienerlinien.at/ogd_realtime/doku/ogd/wienerlinien-echtzeitdaten-dokumentation.pdf)
-
-Das Gehäuse (`case.3mf`) steht unter CC BY-NC-SA 4.0, siehe [Gehäuse](#gehäuse).
 
 Dies ist ein privates Projekt und steht in keiner Verbindung zu den Wiener Linien.
