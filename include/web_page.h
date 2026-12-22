@@ -65,6 +65,8 @@ input[type=range]{width:100%;margin:10px 0;accent-color:var(--acc)}
     <div class="dim">Display</div>
     <label class="row" style="margin-top:8px">Helligkeit <span id="bVal" class="dim"></span></label>
     <input id="bright" type="range" min="5" max="255" step="1">
+    <div class="dim" style="margin-top:14px">Titelfarbe</div>
+    <div id="tcolor"></div>
     <div class="dim" style="margin-top:14px">U-Bahn-Farben</div>
     <div id="ucolors"></div>
     <button id="saveDisp">Display speichern</button>
@@ -78,6 +80,7 @@ input[type=range]{width:100%;margin:10px 0;accent-color:var(--acc)}
 const $ = id => document.getElementById(id);
 let stations = [], types = {}, sel = null, curCfg = null;
 
+let TITLE = '#FFC800';
 let COLORS = {U1:'#E3000F',U2:'#A862A4',U3:'#EF7C00',U4:'#00963F',U5:'#008F95',U6:'#9D6830'};
 function color(name){
   if (COLORS[name]) return COLORS[name];
@@ -91,9 +94,10 @@ async function loadConfig(){
   $('cur').textContent = curCfg.title || curCfg.query;
   $('curLines').textContent = curCfg.lines ? 'Linien: ' + curCfg.lines.split(',').join(', ') : 'Alle Linien';
   if (curCfg.ucolors) COLORS = {...curCfg.ucolors};
+  if (curCfg.titleColor) TITLE = curCfg.titleColor;
 }
 
-// ---- Display: Helligkeit + U-Bahn-Farben (Änderungen sofort als Vorschau am Gerät)
+// ---- Display: Helligkeit, Titelfarbe + U-Bahn-Farben (Änderungen sofort als Vorschau am Gerät)
 function postDisplay(params){
   return fetch('/api/display', {method:'POST', body:new URLSearchParams(params)});
 }
@@ -101,6 +105,22 @@ let bTimer = null;
 function renderDisplay(){
   $('bright').value = curCfg.brightness;
   $('bVal').textContent = Math.round(curCfg.brightness / 2.55) + ' %';
+  // Titelfarbe: Vorschau auf dem dunklen Hintergrund des Kopfs
+  const tbox = $('tcolor'); tbox.innerHTML = '';
+  const trow = document.createElement('label');
+  trow.className = 'ucol';
+  trow.innerHTML = '<input type="color" value="' + TITLE + '">' +
+    '<span class="badge" style="background:#1e1e1e;color:' + TITLE + '">' +
+    esc(curCfg.title || 'Titel') + '</span><code>' + TITLE + '</code>';
+  const tinp = trow.querySelector('input');
+  tinp.addEventListener('input', () => {
+    TITLE = tinp.value.toUpperCase();
+    trow.querySelector('.badge').style.color = TITLE;
+    trow.querySelector('code').textContent = TITLE;
+  });
+  tinp.addEventListener('change', () => postDisplay({title: TITLE}));  // Vorschau am Display
+  tbox.appendChild(trow);
+
   const box = $('ucolors'); box.innerHTML = '';
   for (const k of Object.keys(COLORS)) {
     const row = document.createElement('label');
@@ -125,13 +145,14 @@ $('bright').addEventListener('input', e => {
   bTimer = setTimeout(() => postDisplay({brightness: v}), 120);  // Live-Vorschau, gedrosselt
 });
 $('saveDisp').onclick = async () => {
-  const r = await postDisplay({brightness: $('bright').value, ...COLORS, save: '1'});
+  const r = await postDisplay({brightness: $('bright').value, ...COLORS, title: TITLE, save: '1'});
   $('dispMsg').textContent = r.ok ? 'Gespeichert ✓' : 'Fehler: ' + await r.text();
 };
 $('resetColors').onclick = () => {
   COLORS = {...curCfg.udefaults};
+  if (curCfg.titleDefault) TITLE = curCfg.titleDefault;
   renderDisplay();
-  postDisplay(COLORS);
+  postDisplay({...COLORS, title: TITLE});
   $('dispMsg').textContent = 'Standardfarben gesetzt – zum Behalten „Display speichern“.';
 };
 

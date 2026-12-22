@@ -1,9 +1,12 @@
 #pragma once
-// Kopiere diese Datei nach include/config.h und trage deine Werte ein.
+// Optional: Kopiere diese Datei nach include/config.h und passe die Werte an.
+// Ohne config.h (oder für jede Zeile, die fehlt) gelten die Standardwerte aus src/main.cpp.
 // config.h ist in .gitignore, damit dein WLAN-Passwort nicht im Repo landet.
 
-#define WIFI_SSID     "DeinWLAN"
-#define WIFI_PASSWORD "DeinPasswort"
+// WLAN vorgeben (optional). Ohne diese Zeilen startet beim ersten Mal ein Hotspot
+// zur Einrichtung. Über den Hotspot gespeicherte Daten haben Vorrang.
+// #define WIFI_SSID     "DeinWLAN"
+// #define WIFI_PASSWORD "DeinPasswort"
 
 // Station: entweder ganze Station per DIVA ("diva=...")
 // oder einen einzelnen Bahnsteig per RBL ("stopId=...").
@@ -29,5 +32,12 @@
 #define COLOR_BUS       0x13285A  // Tiefblau   – Buslinien
 #define COLOR_NIGHTBUS  0x141E5A  // Nachtbus (N-Linien)
 
-// Wie lange der QR-Code zur Einstellungsseite angezeigt wird (Sekunden)
-#define QR_SECONDS 5
+// Standardfarbe des Titels im Kopf, z. B. der Haltestellenname (über die Webseite änderbar)
+#define COLOR_TITLE     0xFFC800  // Gelb
+
+// Touch-Kalibrierung (optional): Rohwerte am Bildschirmrand.
+// Nur ändern, wenn die Knöpfe am Display nicht dort reagieren, wo sie gezeichnet sind.
+// #define TOUCH_X_MIN 200
+// #define TOUCH_X_MAX 3700
+// #define TOUCH_Y_MIN 240
+// #define TOUCH_Y_MAX 3800
