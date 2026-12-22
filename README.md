@@ -66,6 +66,8 @@ Voraussetzung: [PlatformIO](https://platformio.org/) (CLI oder IDE-Plugin).
 
 Handy und ÖffiMonitor müssen im selben WLAN sein.
 
+![Einstellungsseite des ÖffiMonitor: aktuelle Haltestelle, Haltestellensuche, Helligkeit und U-Bahn-Farben](docs/webseite.png)
+
 ## Konfiguration (`include/config.h`)
 
 | Einstellung | Bedeutung |
@@ -121,6 +123,7 @@ Die Seite hat **keinen Passwortschutz**. Jeder im selben WLAN kann die Einstellu
 include/config.example.h   Vorlage für die Konfiguration
 include/config.h           eigene Konfiguration (nicht im Repo)
 include/web_page.h         Einstellungsseite (HTML/CSS/JS)
+docs/webseite.png          Screenshot der Einstellungsseite
 src/main.cpp               Firmware
 platformio.ini             Board, Bibliotheken, Display-Pins
 case.3mf                   Gehäuse (Marius M, CC BY-NC-SA 4.0)
