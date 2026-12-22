@@ -22,7 +22,18 @@ Zeigt für eine wählbare Haltestelle die nächsten Abfahrten aller (oder ausgew
 | Display | ILI9341, 320×240, an HSPI (MISO 12, MOSI 13, SCLK 14, CS 15, DC 2, BL 21) |
 | Touch | XPT2046 an eigenem SPI (CLK 25, MISO 39, MOSI 32, CS 33, IRQ 36) |
 
-`case.3mf` ist ein Gehäuse zum 3D-Drucken.
+### Gehäuse
+
+`case.3mf` ist ein druckfertiges Projekt (Bambu Studio) des Gehäuses
+**[CASE ESP32 2432S028 USB-C Module – Cheap Yellow Display (CYD) / CYD2USB](https://www.printables.com/model/793451-case-esp32-2432s028-usb-c-module-cheap-yellow-disp)**
+von **Marius M** ([@MariusM_286749](https://www.printables.com/@MariusM_286749)). Es ist ein Remix von
+*Case for Sunton ESP32-2432S028 2.8" TFT-Touch Board* von **Matt Wilde**.
+
+- Passt auf die **USB-C-Variante** des Boards (CYD2USB). UART-Anschluss, SD-Karte und die beiden 4-Pin-Stecker bleiben zugänglich.
+- Zum Zusammenbauen braucht man **4× M3×10 mm Senkkopfschrauben**.
+- Lizenz: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de) – Namensnennung, nicht kommerziell, Weitergabe unter gleichen Bedingungen. Das gilt auch für `case.3mf` in diesem Repo.
+
+Die Original-Dateien (STL, Fusion 360, Rückdeckel mit und ohne LED-Ausschnitt) gibt es auf der Printables-Seite.
 
 ## Installation
 
@@ -112,7 +123,7 @@ include/config.h           eigene Konfiguration (nicht im Repo)
 include/web_page.h         Einstellungsseite (HTML/CSS/JS)
 src/main.cpp               Firmware
 platformio.ini             Board, Bibliotheken, Display-Pins
-case.3mf                   Gehäuse
+case.3mf                   Gehäuse (Marius M, CC BY-NC-SA 4.0)
 ```
 
 ## Bibliotheken
@@ -126,5 +137,7 @@ case.3mf                   Gehäuse
 
 Datenquelle: **Stadt Wien – data.wien.gv.at / Wiener Linien**, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
 Dokumentation der Schnittstelle: [Wiener Linien Echtzeitdaten (PDF)](https://www.wienerlinien.at/ogd_realtime/doku/ogd/wienerlinien-echtzeitdaten-dokumentation.pdf)
+
+Das Gehäuse (`case.3mf`) steht unter CC BY-NC-SA 4.0, siehe [Gehäuse](#gehäuse).
 
 Dies ist ein privates Projekt und steht in keiner Verbindung zu den Wiener Linien.
