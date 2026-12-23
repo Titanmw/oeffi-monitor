@@ -282,7 +282,7 @@ $('save').onclick = async () => {
   const on = boxes.filter(b => b.checked).map(b => b.value);
   if (boxes.length && !on.length) { $('msg').textContent = 'Bitte mindestens eine Linie wählen.'; return; }
   const lines = on.length === boxes.length ? '' : on.join(',');
-  const body = new URLSearchParams({diva: sel.diva, lines});
+  const body = new URLSearchParams({diva: sel.diva, lines, name: sel.name});
   const r = await fetch('/api/config', {method:'POST', body});
   if (r.ok) {
     $('msg').textContent = 'Gespeichert ✓ – das Display lädt neu.';

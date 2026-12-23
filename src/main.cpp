@@ -2,7 +2,7 @@
 // Datenquelle: Wiener Linien – data.gv.at (CC BY 4.0)
 //
 // Bedienung: Display 3 Sekunden gedrückt halten -> Einstellungs-Bildschirm mit QR-Code
-//            zur Webseite und den Knöpfen "WLAN aendern" und "Zurueck".
+//            zur Webseite und den Knöpfen "WLAN ändern" und "Zurück".
 // Ohne WLAN-Zugangsdaten startet ein Hotspot mit QR-Code zur WLAN-Einrichtung.
 
 #include <Arduino.h>
@@ -180,8 +180,8 @@ struct Button {
     int x, y, w, h;
     const char *label;
 };
-static constexpr Button BTN_SET_WIFI{178, 142, 136, 38, "WLAN aendern"};
-static constexpr Button BTN_SET_BACK{178, 188, 136, 38, "Zurueck"};
+static constexpr Button BTN_SET_WIFI{178, 142, 136, 38, "WLAN ändern"};
+static constexpr Button BTN_SET_BACK{178, 188, 136, 38, "Zurück"};
 static constexpr Button BTN_ASK_NEW{10, 164, 145, 44, "Neues WLAN"};
 static constexpr Button BTN_ASK_RETRY{165, 164, 145, 44, "Weiter versuchen"};
 static constexpr Button BTN_HS_CANCEL{196, 198, 118, 34, "Abbrechen"};
@@ -207,34 +207,105 @@ static uint32_t wifiTestSince = 0;
 static char testSsid[33] = "";
 static char testPass[65] = "";
 
-// UTF-8 -> ASCII, damit die eingebauten Fonts Umlaute darstellen können
-static void toAscii(const char *in, char *out, const size_t outLen) {
-    size_t o = 0;
-    auto put = [&](const char *s) {
-        while (*s && o + 1 < outLen) out[o++] = *s++;
+// Die eingebauten Fonts kennen nur ASCII: ä/ö/ü werden als a/o/u abgelegt (mark = 1)
+// und die Punkte beim Zeichnen selbst ergänzt
+struct GlyphText {
+    char s[72];
+    uint8_t mark[72];
+    size_t len;
+};
+
+static void toGlyphs(const char *in, GlyphText &g, const uint8_t font) {
+    g.len = 0;
+    auto put = [&](const char c, const uint8_t m = 0) {
+        if (g.len + 3 < sizeof(g.s)) {  // Platz für ".." beim Kürzen
+            g.s[g.len] = c;
+            g.mark[g.len++] = m;
+        }
     };
-    for (auto p = reinterpret_cast<const uint8_t *>(in); *p && o + 1 < outLen; ++p) {
+    for (auto p = reinterpret_cast<const uint8_t *>(in); *p; ++p) {
         if (*p < 0x80) {
-            out[o++] = static_cast<char>(*p);
-        } else if (*p == 0xC3 && p[1]) {
-            switch (p[1]) {
-                case 0xA4: put("ae"); break;
-                case 0xB6: put("oe"); break;
-                case 0xBC: put("ue"); break;
-                case 0x84: put("Ae"); break;
-                case 0x96: put("Oe"); break;
-                case 0x9C: put("Ue"); break;
-                case 0x9F: put("ss"); break;
-                case 0xA9: case 0xA8: put("e"); break;
+            put(static_cast<char>(*p));
+            continue;
+        }
+        if (*p == 0xC3 && p[1]) {
+            const uint8_t c = *++p;
+            char base = 0;
+            switch (c) {
+                case 0xA4: base = 'a'; break;
+                case 0xB6: base = 'o'; break;
+                case 0xBC: base = 'u'; break;
+                case 0x84: base = 'A'; break;
+                case 0x96: base = 'O'; break;
+                case 0x9C: base = 'U'; break;
                 default: break;
             }
-            ++p;
+            if (base && font == 4 && isupper(base)) {
+                // über Großbuchstaben ist in Font 4 kein Platz
+                put(base);
+                put('e');
+            } else if (base) {
+                put(base, 1);
+            } else if (c == 0x9F) {
+                put('s');
+                put('s');
+            } else if (c == 0xA9 || c == 0xA8) {
+                put('e');
+            }
+            continue;
         }
         // andere Multibyte-Zeichen werden verworfen
+        while ((p[1] & 0xC0) == 0x80) ++p;
     }
-    out[o] = '\0';
-    // trailing Leerzeichen entfernen
-    while (o > 0 && out[o - 1] == ' ') out[--o] = '\0';
+    while (g.len > 0 && g.s[g.len - 1] == ' ') --g.len;
+    g.s[g.len] = '\0';
+}
+
+// Umlautpunkte, abgestimmt auf die Glyphen von Font 2 (16 px) und Font 4 (26 px)
+static void drawUmlautDots(TFT_eSPI &gfx, const char base, const int x, const int top,
+                           const uint8_t font, const uint32_t color) {
+    if (font == 2) {
+        const int y = top + (isupper(base) ? 1 : 4);
+        const int dx = (base == 'a' || base == 'u') ? 4 : 5;
+        gfx.drawPixel(x + 1, y, color);
+        gfx.drawPixel(x + dx, y, color);
+    } else if (font == 4 && !isupper(base)) {
+        const int dx1 = base == 'o' ? 4 : 3;
+        const int dx2 = base == 'a' ? 8 : base == 'o' ? 9 : 10;
+        gfx.fillRect(x + dx1, top + 3, 2, 2, color);
+        gfx.fillRect(x + dx2, top + 3, 2, 2, color);
+    }
+}
+
+// UTF-8-Text mit Umlauten zeichnen (Datum wie bei drawString), optional mit ".." auf maxW gekürzt
+static void drawUtf8(TFT_eSPI &gfx, const char *utf8, const int x, const int y, const uint8_t font,
+                     const int maxW = 0) {
+    GlyphText g;
+    toGlyphs(utf8, g, font);
+    if (maxW > 0 && gfx.textWidth(g.s, font) > maxW) {
+        const int ell = gfx.textWidth("..", font);
+        while (g.len > 0) {
+            g.s[g.len] = '\0';
+            if (gfx.textWidth(g.s, font) + ell <= maxW) break;
+            --g.len;
+        }
+        g.s[g.len] = g.s[g.len + 1] = '.';
+        g.mark[g.len] = g.mark[g.len + 1] = 0;
+        g.len += 2;
+        g.s[g.len] = '\0';
+    }
+    gfx.drawString(g.s, x, y, font);
+
+    const uint8_t datum = gfx.getTextDatum();
+    if (datum > BR_DATUM) return;  // Baseline-Datums brauchen wir nicht
+    const int left = x - (datum % 3) * gfx.textWidth(g.s, font) / 2;
+    const int top = y - (datum / 3) * gfx.fontHeight(font) / 2;
+    int cx = left;
+    for (size_t i = 0; i < g.len; ++i) {
+        const char one[2] = {g.s[i], '\0'};
+        if (g.mark[i]) drawUmlautDots(gfx, g.s[i], cx, top, font, gfx.textcolor);
+        cx += gfx.textWidth(one, font);
+    }
 }
 
 // UTF-8 kopieren und Leerzeichen am Ende entfernen
@@ -264,15 +335,6 @@ static uint16_t lineColor(const Row &r) {
 }
 
 // ---------------------------------------------------------------- Zeichnen
-static String fitText(TFT_eSprite &spr, const char *utf8, const int maxW, const uint8_t font) {
-    char ascii[64];
-    toAscii(utf8, ascii, sizeof(ascii));
-    String str(ascii);
-    if (spr.textWidth(str, font) <= maxW) return str;
-    while (str.length() > 0 && spr.textWidth(str + "..", font) > maxW)
-        str.remove(str.length() - 1);
-    return str + "..";
-}
 
 static void drawHeader() {
     const uint16_t bg = tft.color565(30, 30, 30);
@@ -311,8 +373,7 @@ static void drawHeader() {
                       : screen == Screen::Hotspot  ? "WLAN einrichten"
                       : screen == Screen::WifiAsk  ? "Kein WLAN"
                                                    : stationTitle;
-    hdrSpr.drawString(fitText(hdrSpr, title, maxW, 4),
-                      6, HEADER_H / 2, 4);
+    drawUtf8(hdrSpr, title, 6, HEADER_H / 2, 4, maxW);
 
     hdrSpr.drawFastHLine(0, HEADER_H - 1, SCREEN_W, tft.color565(255, 200, 0));
     hdrSpr.pushSprite(0, 0);
@@ -349,7 +410,7 @@ static void drawRow(const int screenIdx, const Row *r) {
         const int maxW = right - 34 - 56;
         rowSpr.setTextDatum(ML_DATUM);
         rowSpr.setTextColor(TFT_WHITE, bg);
-        rowSpr.drawString(fitText(rowSpr, r->towards, maxW, 2), 56, ROW_H / 2, 2);
+        drawUtf8(rowSpr, r->towards, 56, ROW_H / 2, 2, maxW);
     }
     rowSpr.pushSprite(0, HEADER_H + screenIdx * ROW_H);
 }
@@ -362,7 +423,7 @@ static void drawMessage(const char *msg, const uint16_t color) {
     clearBody();
     tft.setTextColor(color, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString(msg, SCREEN_W / 2, HEADER_H + (SCREEN_H - HEADER_H) / 2, 2);
+    drawUtf8(tft, msg, SCREEN_W / 2, HEADER_H + (SCREEN_H - HEADER_H) / 2, 2);
 }
 
 static int pageCount() {
@@ -409,7 +470,7 @@ static void drawButton(const Button &b, const bool primary) {
     tft.fillRoundRect(b.x, b.y, b.w, b.h, 6, bg);
     tft.setTextColor(primary ? TFT_BLACK : TFT_WHITE, bg);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2, 2);
+    drawUtf8(tft, b.label, b.x + b.w / 2, b.y + b.h / 2, 2);
 }
 
 static bool hit(const Button &b, const int x, const int y) {
@@ -420,16 +481,16 @@ static bool hit(const Button &b, const int x, const int y) {
 static void drawText(const char *text, const int x, const int y, const uint16_t color) {
     tft.setTextDatum(TL_DATUM);
     tft.setTextColor(color, TFT_BLACK);
-    tft.drawString(text, x, y, 2);
+    drawUtf8(tft, text, x, y, 2);
 }
 
 static void drawCentered(const char *text, const int y, const uint16_t color, const uint8_t font = 2) {
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(color, TFT_BLACK);
-    tft.drawString(text, SCREEN_W / 2, y, font);
+    drawUtf8(tft, text, SCREEN_W / 2, y, font);
 }
 
-// Bildschirm nach 3 s Drücken: QR-Code zur Einstellungsseite, "WLAN aendern", "Zurueck"
+// Bildschirm nach 3 s Drücken: QR-Code zur Einstellungsseite, "WLAN ändern", "Zurück"
 static void drawSettings() {
     clearBody();
     if (WiFi.status() == WL_CONNECTED) {
@@ -454,9 +515,7 @@ static void drawSettings() {
 // Frage, wenn das gespeicherte WLAN nicht erreichbar ist
 static void drawWifiAsk() {
     clearBody();
-    char name[40];
-    toAscii(wifiSsid, name, sizeof(name));
-    const String line = String("WLAN \"") + name + "\"";
+    const String line = String("WLAN \"") + wifiSsid + "\"";
     drawCentered(line.c_str(), HEADER_H + 34, TFT_WHITE);
     drawCentered("ist nicht erreichbar.", HEADER_H + 54, TFT_WHITE);
     drawCentered("Neues WLAN einrichten oder", HEADER_H + 88, TFT_LIGHTGREY);
@@ -477,10 +536,10 @@ static void drawHotspot() {
 
     constexpr int tx = 195;
     if (hotspotPhase == 1) {
-        drawText("2. Seite oeffnet", tx, HEADER_H + 14, TFT_WHITE);
+        drawText("2. Seite öffnet", tx, HEADER_H + 14, TFT_WHITE);
         drawText("sich von selbst.", tx, HEADER_H + 30, TFT_WHITE);
         drawText("Sonst QR scannen", tx, HEADER_H + 54, TFT_LIGHTGREY);
-        drawText("oder oeffnen:", tx, HEADER_H + 70, TFT_LIGHTGREY);
+        drawText("oder öffnen:", tx, HEADER_H + 70, TFT_LIGHTGREY);
         drawText(apIp.c_str(), tx, HEADER_H + 86, yellow);
     } else {
         drawText("1. QR scannen", tx, HEADER_H + 14, TFT_WHITE);
@@ -500,10 +559,8 @@ static void drawHotspot() {
 
 static void drawWifiOk() {
     clearBody();
-    char name[40];
-    toAscii(wifiSsid, name, sizeof(name));
     drawCentered("Verbunden mit", HEADER_H + 50, TFT_GREEN);
-    drawCentered(name, HEADER_H + 78, TFT_WHITE, 4);
+    drawCentered(wifiSsid, HEADER_H + 78, TFT_WHITE, 4);
     drawCentered(("IP " + WiFi.localIP().toString()).c_str(), HEADER_H + 110, TFT_LIGHTGREY);
     drawCentered("Starte neu...", HEADER_H + 140, TFT_LIGHTGREY);
 }
@@ -615,9 +672,12 @@ static void loadSettings() {
     prefs.begin("oeffi", true);
     const String q = prefs.getString("query", STOP_QUERY);
     const String l = prefs.getString("lines", "");
+    const String name = prefs.isKey("name") ? prefs.getString("name", "") : String();
     prefs.end();
     strlcpy(cfgQuery, q.c_str(), sizeof(cfgQuery));
     strlcpy(cfgLines, l.c_str(), sizeof(cfgLines));
+    // gespeicherter Name, bis die API einen liefert (z.B. wenn gerade nichts fährt)
+    strlcpy(stationTitle, name.length() ? name.c_str() : "ÖffiMonitor", sizeof(stationTitle));
 
     // WLAN: über den Hotspot gespeicherte Daten haben Vorrang vor config.h
     prefs.begin("oeffi", true);
@@ -643,6 +703,7 @@ static void saveSettings() {
     prefs.begin("oeffi", false);
     prefs.putString("query", cfgQuery);
     prefs.putString("lines", cfgLines);
+    prefs.putString("name", stationTitle);
     prefs.end();
 }
 
@@ -951,6 +1012,11 @@ static void handlePostConfig() {
     }
     snprintf(cfgQuery, sizeof(cfgQuery), "diva=%s", diva.c_str());
     strlcpy(cfgLines, lines.c_str(), sizeof(cfgLines));
+    // Titel sofort umstellen: gibt es an der neuen Station keine Abfahrten,
+    // liefert die API keinen Monitor und damit auch keinen Namen
+    const String name = server.arg("name");
+    if (name.length()) copyTrim(name.c_str(), stationTitle, sizeof(stationTitle));
+    else strlcpy(stationTitle, "...", sizeof(stationTitle));
     saveSettings();
     reloadRequested = true;
     Serial.printf("Neue Einstellungen: %s, Linien: %s\n", cfgQuery, cfgLines[0] ? cfgLines : "alle");
@@ -1210,7 +1276,6 @@ void setup() {
     loadSettings();
     applyBrightness();
 
-    strlcpy(stationTitle, "ÖffiMonitor", sizeof(stationTitle));
     strlcpy(errorText, "Verbinde mit WLAN...", sizeof(errorText));
 
     WiFi.persistent(false);  // Zugangsdaten verwalten wir selbst im NVS
